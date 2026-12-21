@@ -1,0 +1,23 @@
+name: Keep Alive Ping
+
+on:
+  workflow_dispatch:
+  # Uncomment after deploying backend to prevent free-tier cold starts:
+  # schedule:
+  #   - cron: "*/14 * * * *"
+
+jobs:
+  ping-healthcheck:
+    name: Ping Deployed Backend Healthcheck
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ping backend /health endpoint
+        env:
+          HEALTHCHECK_URL: ${{ secrets.HEALTHCHECK_URL }}
+        run: |
+          if [ -z "$HEALTHCHECK_URL" ]; then
+            echo "HEALTHCHECK_URL secret is not configured yet; skipping ping."
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 15 "$HEALTHCHECK_URL"

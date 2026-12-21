@@ -1,0 +1,67 @@
+name: CI Tests
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+jobs:
+  python-tests:
+    name: Python Lab Pipeline & Unit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: |
+            ai-engine/requirements.txt
+            backend/requirements.txt
+
+      - name: Install AI Engine and Backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r ai-engine/requirements.txt
+          pip install -r backend/requirements.txt
+
+      - name: Run pytest suite
+        run: pytest tests/ -v
+
+  frontend-checks:
+    name: Frontend Lint & Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check if frontend package.json is populated
+        id: check_frontend
+        run: |
+          if [ -s frontend/package.json ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "frontend/package.json is not populated yet; skipping build."
+          fi
+
+      - name: Set up Node.js 20
+        if: steps.check_frontend.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package.json
+
+      - name: Install, lint, and build frontend
+        if: steps.check_frontend.outputs.ready == 'true'
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
